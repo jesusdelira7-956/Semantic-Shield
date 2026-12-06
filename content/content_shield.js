@@ -420,14 +420,28 @@
         scanForHiddenIPI();
       }
       const declarativeTools = document.querySelectorAll('[toolname], [tooldescription]');
+      const hasDocumentModelContext = typeof document !== 'undefined' && 'modelContext' in document;
+      const hasNavigatorModelContext = typeof navigator !== 'undefined' && 'modelContext' in navigator;
       const webmcpDetected =
-        (typeof navigator !== 'undefined' && 'modelContext' in navigator) ||
+        hasDocumentModelContext ||
+        hasNavigatorModelContext ||
         declarativeTools.length > 0;
+
+      // v2.2.0: Audit declarative WebMCP tools for missing safety annotations (Tool Framing / MSTI)
+      const unannotatedTools = [];
+      declarativeTools.forEach((el) => {
+        const name = el.getAttribute('toolname') || 'unnamed-tool';
+        if (!el.hasAttribute('consequentialhint') && !el.hasAttribute('readonlyhint')) {
+          unannotatedTools.push(name);
+        }
+      });
 
       sendResponse({
         hostname: window.location.hostname || 'unknown',
         webmcpDetected,
+        webmcpApiSurface: hasDocumentModelContext ? 'document.modelContext' : (hasNavigatorModelContext ? 'navigator.modelContext (legacy)' : 'declarative'),
         webmcpDeclarativeCount: declarativeTools.length,
+        webmcpUnannotatedTools: unannotatedTools,
         ipiHitsOnPage: ipiHitsOnPage.slice(),
       });
     }
